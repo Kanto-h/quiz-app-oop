@@ -6,6 +6,7 @@ class AnswerKey:
     def __del__(self):
         print(f"  [Деталь]: Ключ відповіді знищено.")
 
+
 class Question:
     def __init__(self, text, correct_answer, difficulty=1):
         self.text = text
@@ -29,11 +30,12 @@ class Question:
 # ВВІД ВІДПОВІДІ
 class TextQuestion(Question):
     def check_answer(self, user_response):
-        is_correct = str(user_response).strip().lower() == str(self.answer_key.value).lower()
-        if is_correct:
-            self.user_score = 10 * self.difficulty
-            return True
-        return False
+        if user_response is None:
+            user_response = ""
+        is_correct = str(user_response).strip().lower() == str(self.answer_key.value).strip().lower()
+
+        self.user_score = (10 * self.difficulty) if is_correct else 0
+        return is_correct
 
 
 # ВИБІР ОДНОГО
@@ -49,14 +51,14 @@ class OneChoiceQuestion(Question):
 
     def check_answer(self, user_response):
         try:
-            choice = int(user_response)
-            is_correct = (choice == self.answer_key.value)
-            if is_correct:
-                self.user_score = 10 * self.difficulty
-                return True
-        except ValueError:
-            pass
-        return False
+            choice = int(str(user_response).strip())
+            is_correct = (choice == int(self.answer_key.value))
+
+            self.user_score = (10 * self.difficulty) if is_correct else 0
+            return is_correct
+        except (ValueError, TypeError):
+            self.user_score = 0
+            return False
 
 
 # ВИБІР ДЕКІЛЬКОХ
@@ -72,15 +74,19 @@ class MultiChoiceQuestion(Question):
 
     def check_answer(self, user_response):
         try:
-            user_set = set(int(x.strip()) for x in user_response.split(','))
-            correct_set = set(self.answer_key.value)
+            response_str = str(user_response).strip()
+            if not response_str:
+                return False
 
-            if user_set == correct_set:
-                self.user_score = 10 * self.difficulty
-                return True
-        except ValueError:
-            pass
-        return False
+            user_set = set(int(x.strip()) for x in response_str.split(',') if x.strip())
+            correct_set = set(int(x) for x in self.answer_key.value)
+
+            is_correct = (user_set == correct_set)
+            self.user_score = (10 * self.difficulty) if is_correct else 0
+            return is_correct
+        except (ValueError, TypeError):
+            self.user_score = 0
+            return False
 
 
 # ПОСЛІДОВНІСТЬ
@@ -96,13 +102,19 @@ class OrderQuestion(Question):
 
     def check_answer(self, user_response):
         try:
-            user_order = [int(x) for x in user_response.replace(',', ' ').split()]
-            if user_order == self.answer_key.value:
-                self.user_score = 10 * self.difficulty
-                return True
-        except ValueError:
-            pass
-        return False
+            response_str = str(user_response).replace(',', ' ').strip()
+            if not response_str:
+                return False
+
+            user_order = [int(x) for x in response_str.split()]
+            correct_order = [int(x) for x in self.answer_key.value]
+
+            is_correct = (user_order == correct_order)
+            self.user_score = (10 * self.difficulty) if is_correct else 0
+            return is_correct
+        except (ValueError, TypeError):
+            self.user_score = 0
+            return False
 
 
 # ВІДПОВІДНІСТЬ
@@ -121,20 +133,27 @@ class MatchingQuestion(Question):
 
     def check_answer(self, user_response):
         try:
+            response_str = str(user_response).replace(' ', '').strip()
+            if not response_str:
+                return False
+
             user_pairs = {}
-            pairs = user_response.replace(' ', '').split(',')  # ["1-B", "2-A"]
+            pairs = response_str.split(',')
+
             for p in pairs:
-                k, v = p.split('-')
-                user_pairs[k] = v.upper()
+                if '-' in p:
+                    k, v = p.split('-', 1)
+                    user_pairs[k] = v.upper()
 
-            if user_pairs == self.answer_key.value:
-                self.user_score = 10 * self.difficulty
-                return True
+            is_correct = (user_pairs == self.answer_key.value)
+            self.user_score = (10 * self.difficulty) if is_correct else 0
+            return is_correct
         except Exception:
-            pass
-        return False
+            self.user_score = 0
+            return False
 
-    # FACTORY METHOD
+
+# FACTORY METHOD
 class QuestionFactory:
     @staticmethod
     def create_question(q_type, data):
@@ -148,7 +167,7 @@ class QuestionFactory:
 
             case 'one_choice':
                 options = data.get('options')
-                correct_idx = int(data.get('correct_idx'))
+                correct_idx = data.get('correct_idx')
                 return OneChoiceQuestion(text, options, correct_idx, difficulty)
 
             case 'multi_choice':

@@ -1,4 +1,4 @@
-from tests import TestManager, TrainingStrategy, ExamStrategy  # [ЗМІНА] Додали стратегії
+from tests import TestManager, TrainingStrategy, ExamStrategy
 from questions import QuestionFactory
 
 
@@ -15,6 +15,11 @@ class Admin(User):
         super().__init__(login)
 
     def show_menu(self, question_list):
+        if self.login != "фішер":
+            print(f"\n[Помилка]: Доступ заборонено! Користувач '{self.login}' не має прав адміністратора.")
+            print("Дозволений логін лише: 'фішер'.")
+            return
+
         while True:
             print(f"\n--- ПАНЕЛЬ АДМІНІСТРАТОРА ({self.login}) ---")
             print("1. Додати просте текстове питання")
@@ -23,6 +28,7 @@ class Admin(User):
             print("4. Додати питання на послідовність")
             print("5. Додати питання на відповідність")
             print("6. Показати всі питання")
+            print("7. Видалити питання")  # Новая функция
             print("0. Вихід (Зберегти та почати тест)")
 
             choice = input("Ваш вибір: ")
@@ -42,117 +48,159 @@ class Admin(User):
                 case "5":
                     self._create_matching(question_list)
                 case "6":
-                    print(f"\n--- СПИСОК ПИТАНЬ У БАЗІ ({len(question_list)}) ---")
-                    if not question_list:
-                        print("База поки що порожня.")
-                    else:
-                        for i, q in enumerate(question_list, 1):
-                            type_name = q.__class__.__name__
-                            print(f"{i}. [{type_name}] {q.text} (Складність: {q.difficulty})")
-
+                    self._show_all_questions(question_list)
+                case "7":
+                    self._delete_question(question_list)
                 case _:
                     print("Помилка: Невірний вибір.")
 
+    def _show_all_questions(self, question_list):
+        print(f"\n--- СПИСОК ПИТАНЬ У БАЗІ ({len(question_list)}) ---")
+        if not question_list:
+            print("База поки що порожня.")
+        else:
+            for i, q in enumerate(question_list, 1):
+                type_name = q.__class__.__name__
+                print(f"{i}. [{type_name}] {q.text} (Складність: {q.difficulty})")
+
+    def _delete_question(self, q_list):
+        if not q_list:
+            print("\nПомилка: База питань порожня. Нічого видаляти.")
+            return
+
+        self._show_all_questions(q_list)
+        try:
+            idx = int(input("\nВведіть номер питання для видалення: "))
+            if 1 <= idx <= len(q_list):
+                removed = q_list.pop(idx - 1)
+                print(f"Успішно видалено: {removed.text[:30]}...")
+            else:
+                print("Помилка: Питання з таким номером не існує.")
+        except ValueError:
+            print("Помилка: Потрібно ввести ціле число.")
 
     def _create_text_question(self, q_list):
         print("\n[Створення Текстового Питання]")
-        data = {
-            "text": input("Текст питання: "),
-            "correct_answer": input("Правильна відповідь: "),
-            "difficulty": int(input("Складність (1-5): "))
-        }
-        q = QuestionFactory.create_question("text", data)
-        q_list.append(q)
-        print("Питання додано через Фабрику!")
+        try:
+            text = input("Текст питання: ")
+            correct = input("Правильна відповідь: ")
+            diff = int(input("Складність (1-5): "))
+
+            data = {
+                "text": text,
+                "correct_answer": correct,
+                "difficulty": diff
+            }
+            q = QuestionFactory.create_question("text", data)
+            q_list.append(q)
+            print("Питання додано через Фабрику!")
+        except ValueError:
+            print("Помилка: Складність має бути числом!")
 
     def _create_one_choice(self, q_list):
         print("\n[Створення One Choice]")
-        text = input("Текст питання: ")
-        opts = [o.strip() for o in input("Варіанти (через кому): ").split(',')]
+        try:
+            text = input("Текст питання: ")
+            opts = [o.strip() for o in input("Варіанти (через кому): ").split(',')]
 
-        for i, opt in enumerate(opts):
-            print(f"{i + 1}. {opt}")
+            for i, opt in enumerate(opts):
+                print(f"{i + 1}. {opt}")
 
-        correct_idx = int(input("Номер правильного варіанту: "))
-        diff = int(input("Складність: "))
+            correct_idx = int(input("Номер правильного варіанту: "))
+            diff = int(input("Складність: "))
 
-        data = {
-            "text": text,
-            "options": opts,
-            "correct_idx": correct_idx,
-            "difficulty": diff
-        }
+            data = {
+                "text": text,
+                "options": opts,
+                "correct_idx": correct_idx,
+                "difficulty": diff
+            }
 
-        q = QuestionFactory.create_question("one_choice", data)
-        q_list.append(q)
-        print("Питання додано через Фабрику!")
+            q = QuestionFactory.create_question("one_choice", data)
+            q_list.append(q)
+            print("Питання додано через Фабрику!")
+        except ValueError:
+            print("Помилка: Вводьте лише числа для вибору або складності!")
 
     def _create_multi_choice(self, q_list):
         print("\n[Створення Multi Choice]")
-        text = input("Текст питання: ")
-        opts = [o.strip() for o in input("Варіанти (через кому): ").split(',')]
+        try:
+            text = input("Текст питання: ")
+            opts = [o.strip() for o in input("Варіанти (через кому): ").split(',')]
 
-        for i, opt in enumerate(opts):
-            print(f"{i + 1}. {opt}")
+            for i, opt in enumerate(opts):
+                print(f"{i + 1}. {opt}")
 
-        correct_str = input("Номери правильних (через кому): ")
-        correct_indices = [int(x) for x in correct_str.split(',')]
+            correct_str = input("Номери правильних (через кому): ")
+            correct_indices = [int(x.strip()) for x in correct_str.split(',')]
 
-        data = {
-            "text": text,
-            "options": opts,
-            "correct_indices": correct_indices,
-            "difficulty": 1  # Можна запитати у юзера
-        }
+            data = {
+                "text": text,
+                "options": opts,
+                "correct_indices": correct_indices,
+                "difficulty": 1
+            }
 
-        q = QuestionFactory.create_question("multi_choice", data)
-        q_list.append(q)
+            q = QuestionFactory.create_question("multi_choice", data)
+            q_list.append(q)
+            print("Питання додано!")
+        except ValueError:
+            print("Помилка: Перевірте формат номерів варіантів!")
 
     def _create_order(self, q_list):
         print("\n[Створення Order]")
-        text = input("Текст завдання: ")
-        items = [i.strip() for i in input("Елементи (через кому): ").split(',')]
+        try:
+            text = input("Текст завдання: ")
+            items = [i.strip() for i in input("Елементи (через кому): ").split(',')]
 
-        for i, item in enumerate(items):
-            print(f"{i + 1}. {item}")
+            for i, item in enumerate(items):
+                print(f"{i + 1}. {item}")
 
-        order_str = input("Правильна послідовність (через пробіл): ")
-        correct_order = [int(x) for x in order_str.split()]
+            order_str = input("Правильна послідовність (через пробіл): ")
+            correct_order = [int(x) for x in order_str.split()]
 
-        data = {
-            "text": text,
-            "items": items,
-            "correct_order": correct_order,
-            "difficulty": 1
-        }
+            data = {
+                "text": text,
+                "items": items,
+                "correct_order": correct_order,
+                "difficulty": 1
+            }
 
-        q = QuestionFactory.create_question("order", data)
-        q_list.append(q)
+            q = QuestionFactory.create_question("order", data)
+            q_list.append(q)
+            print("Питання додано!")
+        except ValueError:
+            print("Помилка: Послідовність має складатися з номерів (чисел)!")
 
     def _create_matching(self, q_list):
         print("\n[Створення Matching]")
-        text = input("Текст завдання: ")
-        left = input("Лівий стовпчик (через кому): ").split(',')
-        right = input("Правий стовпчик (через кому): ").split(',')
+        try:
+            text = input("Текст завдання: ")
+            left = [l.strip() for l in input("Лівий стовпчик (через кому): ").split(',')]
+            right = [r.strip() for r in input("Правий стовпчик (через кому): ").split(',')]
 
-        print("Введіть пари (наприклад 1-B, 2-A).")
-        pairs_input = input("Пари: ").replace(' ', '').split(',')
+            print("Введіть пари (наприклад 1-B, 2-A).")
+            pairs_input = input("Пари: ").replace(' ', '').split(',')
 
-        pairs_dict = {}
-        for p in pairs_input:
-            k, v = p.split('-')
-            pairs_dict[k] = v.upper()
+            pairs_dict = {}
+            for p in pairs_input:
+                if '-' in p:
+                    k, v = p.split('-')
+                    pairs_dict[k] = v.upper()
 
-        data = {
-            "text": text,
-            "left": left,
-            "right": right,
-            "pairs": pairs_dict,
-            "difficulty": 1
-        }
+            data = {
+                "text": text,
+                "left": left,
+                "right": right,
+                "pairs": pairs_dict,
+                "difficulty": 1
+            }
 
-        q = QuestionFactory.create_question("matching", data)
-        q_list.append(q)
+            q = QuestionFactory.create_question("matching", data)
+            q_list.append(q)
+            print("Питання додано!")
+        except Exception as e:
+            print(f"Помилка при створенні відповідності: {e}")
 
 
 class Student(User):

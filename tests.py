@@ -15,7 +15,10 @@ class TrainingStrategy(ITestStrategy):
         if is_correct:
             print("Правильно! Молодець.")
         else:
-            print(f"Неправильно. Правильна відповідь була: {question.answer_key.value}")
+            correct_val = question.answer_key.value
+            if isinstance(correct_val, (list, set, tuple)):
+                correct_val = ", ".join(map(str, correct_val))
+            print(f"Неправильно. Правильна відповідь була: {correct_val}")
 
 
 class ExamStrategy(ITestStrategy):
@@ -33,6 +36,7 @@ class TestStatistics:
     def __init__(self):
         self.correct_answers = 0
         self.total_questions = 0
+        self.total_score = 0
         self.score_log = []
         print("  [Статистика]: Бланк створено.")
 
@@ -41,8 +45,10 @@ class TestStatistics:
         if is_correct:
             self.correct_answers += 1
 
+        self.total_score += score
+
         status = "Вірно" if is_correct else "Невірно"
-        self.score_log.append(f"{status} | {question_text[:30]}... (+{score if is_correct else 0} балів)")
+        self.score_log.append(f"{status} | {question_text[:30]}... (+{score} балів)")
 
     def show_detailed_report(self):
         print("\n" + "=" * 30)
@@ -53,10 +59,11 @@ class TestStatistics:
 
     def get_summary(self):
         percentage = (self.correct_answers / self.total_questions * 100) if self.total_questions > 0 else 0
-        return f"Підсумок: {self.correct_answers} з {self.total_questions} ({percentage:.1f}%)"
+        return f"Підсумок: {self.correct_answers} з {self.total_questions} ({percentage:.1f}%)\nНабрано балів: {self.total_score}"
 
     def __del__(self):
         print("  [Статистика]: Бланк видалено.")
+
 
 class TestManager:
     def __init__(self, student_name, strategy=None):
