@@ -1,10 +1,6 @@
 class AnswerKey:
     def __init__(self, correct_answer):
         self.value = correct_answer
-        print(f"  [Деталь]: Ключ типу '{type(self.value).__name__}' створено.")
-
-    def __del__(self):
-        print(f"  [Деталь]: Ключ відповіді знищено.")
 
 
 class Question:
@@ -12,19 +8,13 @@ class Question:
         self.text = text
         self.difficulty = difficulty
         self.user_score = 0
-
         self.answer_key = AnswerKey(correct_answer)
-
-        print(f"[Тест]: Питання '{self.text[:15]}...' (Базове) створено.")
 
     def check_answer(self, user_response):
         raise NotImplementedError("check_answer має бути реалізований у підкласах")
 
     def get_text(self):
         return f"{self.text} (Бали: {10 * self.difficulty})"
-
-    def __del__(self):
-        print(f"[Тест]: Питання '{self.text[:15]}...' знищено.")
 
 
 # ВВІД ВІДПОВІДІ
